@@ -1,0 +1,29 @@
+node_modules/
+app/
+dist/
+release-payload/
+
+# Dados locais (não publicar)
+data/electron/
+data/downloads/
+data/launcher.log
+data/library.json
+data/stats.json
+data/controllers.json
+data/cache/
+data/covers/
+data/backgrounds/
+
+*.log
+*.tmp
+.claude/
+
+# Staging de release (gerado por build/prepare-release.cjs) e capturas temporárias
+/release-payload/
+/1/
+
+# installer tauri
+installer-tauri/node_modules/
+installer-tauri/dist/
+installer-tauri/src-tauri/target/
+installer-tauri/src-tauri/gen/

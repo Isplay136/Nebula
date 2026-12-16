@@ -1,0 +1,91 @@
+#welcome {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at 50% 120%, #10306e 0%, #050915 60%, #02040a 100%);
+  transition: opacity 0.6s var(--ease-soft);
+}
+#welcome.out {
+  opacity: 0;
+  pointer-events: none;
+}
+#welcome-particles {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.welcome-inner {
+  position: relative;
+  z-index: 1;
+  text-align: center;
+  animation: modalIn 0.8s var(--ease) both;
+}
+.welcome-q {
+  font-size: 26px;
+  font-weight: 300;
+  color: var(--fg-dim);
+  margin: 0 0 46px;
+}
+.welcome-avatar {
+  width: 150px;
+  height: 150px;
+  font-size: 62px;
+  margin: 0 auto;
+  box-shadow:
+    0 0 0 4px #fff,
+    0 0 50px rgba(255, 255, 255, 0.35);
+  animation: breatheAvatar 2.6s ease-in-out infinite;
+}
+@keyframes breatheAvatar {
+  50% {
+    box-shadow:
+      0 0 0 4px #fff,
+      0 0 80px rgba(255, 255, 255, 0.55);
+  }
+}
+.welcome-name {
+  font-size: 30px;
+  font-weight: 600;
+  margin-top: 26px;
+}
+.welcome-press {
+  margin-top: 60px;
+  color: var(--fg-dim);
+  font-size: 17px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  animation: pulse 2s ease-in-out infinite;
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (max-width: 1280px) {
+  :root {
+    --pad: 44px;
+    --tile: 100px;
+  }
+  .hero-cards .card {
+    width: 200px;
+  }
+  .lib-side,
+  .set-side {
+    width: 240px;
+  }
+}
+@media (max-height: 760px) {
+  .hero-cards {
+    display: none;
+  }
+  #row-wrap {
+    height: 200px;
+  }
+}

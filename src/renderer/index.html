@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <title>PS5 Emu Shell</title>
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' file: data:; font-src 'self' file: data:; style-src 'self' 'unsafe-inline'; script-src 'self'"
+    />
+    <link rel="stylesheet" href="styles/base.css" />
+    <link rel="stylesheet" href="styles/topbar.css" />
+    <link rel="stylesheet" href="styles/home.css" />
+    <link rel="stylesheet" href="styles/library.css" />
+    <link rel="stylesheet" href="styles/collections.css" />
+    <link rel="stylesheet" href="styles/trophies.css" />
+    <link rel="stylesheet" href="styles/settings.css" />
+    <link rel="stylesheet" href="styles/hints.css" />
+    <link rel="stylesheet" href="styles/toast.css" />
+    <link rel="stylesheet" href="styles/update-banner.css" />
+    <link rel="stylesheet" href="styles/modal.css" />
+    <link rel="stylesheet" href="styles/launch.css" />
+    <link rel="stylesheet" href="styles/boot.css" />
+    <link rel="stylesheet" href="styles/typography.css" />
+    <link rel="stylesheet" href="styles/theme-light.css" />
+    <link rel="stylesheet" href="styles/virtual-keyboard.css" />
+    <link rel="stylesheet" href="styles/controllers.css" />
+    <link rel="stylesheet" href="styles/file-browser.css" />
+    <link rel="stylesheet" href="styles/home-tiles.css" />
+    <link rel="stylesheet" href="styles/topbar-icons.css" />
+    <link rel="stylesheet" href="styles/collection-cover.css" />
+    <link rel="stylesheet" href="styles/battery.css" />
+    <link rel="stylesheet" href="styles/ps5-polish.css" />
+    <link rel="stylesheet" href="styles/click-fx.css" />
+    <link rel="stylesheet" href="styles/console-transition.css" />
+    <link rel="stylesheet" href="styles/console-shutdown.css" />
+    <link rel="stylesheet" href="styles/ps5-reference.css" />
+    <link rel="stylesheet" href="styles/boot-orchestrator.css" />
+    <link rel="stylesheet" href="styles/motion-refine.css" />
+  </head>
+  <body class="cursor-hidden">
+    <svg class="svg-defs" aria-hidden="true" width="0" height="0">
+      <symbol id="shell-mark" viewBox="0 0 48 48">
+        <path d="M24 3 45 24 24 45 3 24Z" fill="none" stroke="currentColor" stroke-width="3" />
+        <circle cx="24" cy="24" r="7" fill="none" stroke="currentColor" stroke-width="3" />
+        <path d="M24 13v5M24 30v5" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
+      </symbol>
+      <symbol id="ps-logo" viewBox="0 0 24 24">
+        <path
+          d="M8.984 2.596v17.547l3.915 1.261V6.688c0-.69.304-1.151.794-.991.636.18.76.814.76 1.505v5.875c2.441 1.193 4.362-.002 4.362-3.152 0-3.237-1.126-4.675-4.438-5.827-1.307-.448-3.728-1.186-5.39-1.502zm4.656 16.241l6.296-2.275c.715-.258.826-.625.246-.818-.586-.192-1.637-.139-2.357.123l-4.205 1.5V14.98l.24-.085s1.201-.42 2.913-.615c1.696-.18 3.785.03 5.437.661 1.848.601 2.04 1.472 1.576 2.072-.465.6-1.622 1.036-1.622 1.036l-8.544 3.107V18.86zM1.807 18.6c-1.9-.545-2.214-1.668-1.352-2.32.801-.586 2.16-1.052 2.16-1.052l5.615-2.013v2.313L4.205 17c-.705.271-.825.632-.239.826.586.195 1.637.15 2.343-.12L8.247 17v2.074c-.12.03-.256.044-.39.073-1.939.331-3.996.196-6.038-.479z"
+        />
+      </symbol>
+    </svg>
+    <div id="bg">
+      <div class="bg-layer"></div>
+      <div class="bg-layer"></div>
+      <canvas id="particles"></canvas>
+      <div class="bg-shade"></div>
+      <div id="fx-aurora" aria-hidden="true"></div>
+      <div id="fx-pulse" aria-hidden="true"></div>
+    </div>
+
+    <div id="app">
+      <header id="topbar">
+        <div class="brand" title="PS5 Emu Shell">
+          <svg class="brand-mark" aria-label="PlayStation"><use href="#ps-logo"></use></svg>
+        </div>
+        <nav class="tabs">
+          <button class="tab focusable" data-group="top" data-view="home">Jogos</button>
+          <button class="tab focusable" data-group="top" data-view="media">Mídia</button>
+          <button class="tab focusable" data-group="top" data-view="library">Biblioteca</button>
+          <button class="tab focusable" data-group="top" data-view="collections">Coleções</button>
+          <button class="tab focusable" data-group="top" data-view="trophies">Troféus</button>
+        </nav>
+        <div class="top-right">
+          <button
+            class="icon-btn focusable"
+            data-group="top"
+            data-cmd="add"
+            title="Adicionar jogo de PC ou pasta de ROMs"
+          ></button>
+          <button
+            class="icon-btn focusable"
+            data-group="top"
+            data-cmd="search"
+            title="Buscar"
+          ></button>
+          <button
+            class="icon-btn focusable"
+            data-group="top"
+            data-cmd="settings"
+            title="Configurações"
+          ></button>
+          <button
+            class="icon-btn focusable"
+            data-group="top"
+            data-cmd="power"
+            title="Energia"
+          ></button>
+          <div class="avatar" id="top-avatar"></div>
+          <div class="battery hidden" id="battery" title="Bateria">
+            <span class="bat-pct"></span><span class="bat-bar"><i></i></span>
+          </div>
+          <div class="clock" id="clock"></div>
+        </div>
+      </header>
+
+      <section id="view-home" class="view">
+        <div id="chips"></div>
+        <div id="row-wrap">
+          <div id="row" class="focusable" data-group="row" tabindex="-1">
+            <div id="row-track"></div>
+            <div id="row-label">
+              <span class="rl-badge"></span><span class="rl-title"></span
+              ><span class="rl-extra"></span>
+            </div>
+          </div>
+        </div>
+        <div id="hero">
+          <div class="hero-meta"></div>
+          <div class="hero-actions">
+            <button class="btn-play focusable" data-group="actions" data-cmd="play"><span>Jogar</span></button>
+            <button
+              class="btn-round focusable"
+              data-group="actions"
+              data-cmd="favorite"
+              title="Favorito"
+            ></button>
+            <button
+              class="btn-round focusable"
+              data-group="actions"
+              data-cmd="options"
+              title="Opções"
+            ></button>
+          </div>
+          <div class="hero-cards"></div>
+        </div>
+        <div id="home-empty" class="hidden">
+          <h1>Nenhum jogo encontrado</h1>
+          <p>
+            Coloque suas ROMs nas pastas configuradas (por exemplo <code>roms/ps2</code>) e busque
+            novamente.
+          </p>
+          <div class="empty-dirs"></div>
+          <div class="hero-actions">
+            <button class="btn-play focusable" data-group="empty" data-cmd="rescan">
+              Buscar jogos
+            </button>
+            <button class="btn-pill focusable" data-group="empty" data-cmd="settings">
+              Configurações
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section id="view-media" class="view hidden">
+        <div class="media-head">
+          <h2>Mídia</h2>
+          <p>Abra vídeos, músicas e imagens com o aplicativo padrão do Windows.</p>
+        </div>
+        <div class="media-grid" id="media-grid"></div>
+        <div class="media-recent" id="media-recent"></div>
+      </section>
+
+      <section id="view-library" class="view hidden">
+        <aside class="lib-side">
+          <h2>Biblioteca de jogos</h2>
+          <div id="lib-filters"></div>
+        </aside>
+        <div class="lib-main">
+          <div class="lib-head">
+            <div class="lib-title">
+              <span id="lib-heading">Todos os jogos</span><span id="lib-count"></span>
+            </div>
+            <div class="lib-tools">
+              <button
+                class="btn-pill focusable"
+                data-group="libtools"
+                data-cmd="sort"
+                id="lib-sort"
+              ></button>
+              <button
+                class="btn-pill focusable"
+                data-group="libtools"
+                data-cmd="search"
+                id="lib-search"
+              ></button>
+            </div>
+          </div>
+          <div id="lib-grid"></div>
+        </div>
+      </section>
+
+      <section id="view-collections" class="view hidden">
+        <div class="coll-head">
+          <div class="coll-title">
+            <span class="coll-back hidden"></span>
+            <h2 id="coll-heading">Coleções</h2>
+            <span id="coll-count"></span>
+          </div>
+          <div class="lib-tools" id="coll-tools"></div>
+        </div>
+        <div id="coll-body"></div>
+      </section>
+
+      <section id="view-trophies" class="view hidden">
+        <div id="tr-body"></div>
+      </section>
+
+      <section id="view-settings" class="view overlay hidden">
+        <aside class="set-side">
+          <h2>Configurações</h2>
+          <div id="set-nav"></div>
+        </aside>
+        <div class="set-main">
+          <div class="set-crumbs" id="set-crumbs"></div>
+          <div id="set-content"></div>
+        </div>
+      </section>
+    </div>
+
+    <div id="hints"></div>
+    <div id="toasts"></div>
+    <div id="modal-layer" class="hidden"></div>
+    <div id="launch-layer" class="hidden">
+      <div class="launch-art"></div>
+      <div class="launch-info">
+        <div class="spinner"></div>
+        <div class="launch-title"></div>
+        <div class="launch-sub"></div>
+      </div>
+    </div>
+    <div id="console-transition" class="hidden"></div>
+    <div id="console-shutdown" aria-hidden="true"></div>
+    <div id="welcome" class="hidden">
+      <canvas id="welcome-particles"></canvas>
+      <div class="welcome-inner">
+        <p class="welcome-q">Sua sessão está pronta</p>
+        <div class="welcome-avatar"></div>
+        <div class="welcome-name"></div>
+        <p class="welcome-press"></p>
+      </div>
+    </div>
+    <div id="sr-status" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+    <div id="first-run-intro" class="hidden" role="dialog" aria-label="Configuração inicial" data-phase="symbol">
+      <div class="fri-fog" aria-hidden="true"></div>
+      <div class="fri-dots" aria-hidden="true">
+        <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+      </div>
+      <div class="fri-center">
+        <svg class="fri-mark" aria-hidden="true"><use href="#ps-logo"></use></svg>
+        <div class="fri-stage" aria-hidden="true">
+          <div class="fri-console"><span></span><span></span></div>
+          <div class="fri-cable"></div>
+          <div class="fri-pad">
+            <button class="fri-system-btn" type="button" aria-label="Botão de sistema"></button>
+            <div class="fri-rings"><i></i><i></i><i></i></div>
+          </div>
+        </div>
+        <p class="fri-hint">Clique, pressione qualquer tecla ou use o botão de sistema para continuar</p>
+      </div>
+    </div>
+
+    <div id="session-intro" role="status" data-phase="wake">
+      <div class="si-bokeh" aria-hidden="true"></div>
+      <div class="si-stage">
+        <div class="si-glow" aria-hidden="true"></div>
+        <div class="si-mark" aria-hidden="true">
+          <img class="si-logo" src="img/ps-logo-white.svg" alt="" draggable="false" />
+        </div>
+      </div>
+      <p class="si-message" id="si-status">Inicializando interface</p>
+    </div>
+
+    <div id="prep-panel" class="hidden" role="status" aria-live="polite">
+      <span class="prep-label">Preparando gráficos</span>
+      <span class="prep-track" aria-hidden="true"><i id="prep-bar"></i></span>
+      <span id="prep-value">0%</span>
+      <button id="prep-cancel" type="button">Cancelar</button>
+    </div>
+
+    <div id="control-center-overlay" class="hidden" role="dialog" aria-label="Centro de controle">
+      <div class="cco-backdrop" aria-hidden="true"></div>
+      <section class="cco-panel">
+        <div class="cco-head">
+          <span class="cco-kicker">Sessão ativa</span>
+          <h2 id="cco-game">Jogo em execução</h2>
+        </div>
+        <div class="cco-actions">
+          <button class="cco-action focusable" data-cca="resume">Retomar jogo</button>
+          <button class="cco-action focusable" data-cca="library">Biblioteca</button>
+          <button class="cco-action focusable" data-cca="settings">Configurações</button>
+          <button class="cco-action focusable" data-cca="controls">Controles</button>
+          <button class="cco-action focusable" data-cca="savestate">Salvar estado</button>
+          <button class="cco-action focusable" data-cca="exit">Sair do jogo</button>
+          <button class="cco-action focusable" data-cca="power">Energia</button>
+        </div>
+        <p class="cco-hint">Pressione o botão de sistema novamente para retomar</p>
+      </section>
+    </div>
+
+    <script type="module" src="scripts/main.js"></script>
+  </body>
+</html>
