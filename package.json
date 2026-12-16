@@ -81,9 +81,9 @@
                   "publish":  [
                                   {
                                       "provider":  "github",
-                                      "owner":  "ManjarosV",
-                                      "repo":  "nebula-station",
-                                      "releaseType":  "release"
+                                      "releaseType":  "release",
+                                      "owner":  "Isplay136",
+                                      "repo":  "Nebula"
                                   }
                               ]
               },
