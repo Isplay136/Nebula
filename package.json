@@ -72,10 +72,7 @@
                                 "category":  "Game",
                                 "icon":  "build/icons",
                                 "maintainer":  "ManjarosV",
-                                "artifactName":  "nebula-station-${version}-${arch}.${ext}",
-                                "desktop":  {
-                                                "StartupWMClass":  "Nebula Station"
-                                            }
+                                "artifactName":  "nebula-station-${version}-${arch}.${ext}"
                             },
                   "afterPack":  "build/after-pack.cjs",
                   "publish":  [
