@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import {
 import { isWindows as IS_WINDOWS } from '../../platform/index.js';
+import {
   MAX_ENUMERATED_PROCESSES,
   PROCESS_PATH_BUFFER_LENGTH,
   PROCESS_QUERY_LIMITED_INFORMATION,

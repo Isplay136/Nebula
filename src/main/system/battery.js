@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
-import {
 import { isWindows as IS_WINDOWS } from '../../platform/index.js';
+import {
   AC_LINE_ONLINE,
   BATTERY_FLAG_NO_BATTERY,
   BATTERY_FLAG_UNKNOWN,
