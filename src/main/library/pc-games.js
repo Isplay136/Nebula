@@ -25,13 +25,13 @@ const PRODUCT_INFO_SCRIPT =
 const execFileAsync = promisify(execFile);
 
 const isUriTarget = (value) => /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(String(value || '').trim());
-const resolveIconDir = () => resolveDataPath('icons', PC_SYSTEM_ID);
+const resolveIconDir = () => resolveDataPath('cache', 'icons');
 const pathExists = (filePath) => Boolean(filePath) && fs.existsSync(filePath);
 const readFileSizeOrZero = (filePath) => {
   try { return fs.statSync(filePath).size; } catch { return 0; }
 };
-const listPcGames = () => readJsonFileOrDefault(DATA_FILES.pcGames, []);
-const savePcGames = (pcGames) => writeJsonFile(DATA_FILES.pcGames, pcGames);
+const listPcGames = () => readJsonFileOrDefault(resolveDataPath(DATA_FILES.pcGames), []);
+const savePcGames = (pcGames) => writeJsonFile(resolveDataPath(DATA_FILES.pcGames), pcGames);
 
 export { listPcGames, savePcGames };
 
@@ -154,7 +154,7 @@ export const suggestPcGameInfo = async (exePath) => {
   return { title, folderName, baseName };
 };
 
-const savePcGameIcon = async (gameId, exePath, readFileIcon, iconHint = '') => {
+export const savePcGameIcon = async (gameId, exePath, readFileIcon, iconHint = '') => {
   if (isUriTarget(exePath) && !iconHint) return null;
   try {
     return await saveExeIcon({
@@ -224,7 +224,7 @@ export const removePcGame = (gameId) => {
   const generatedFiles = [
     ...ICON_EXTENSIONS.map((extension) => path.join(resolveIconDir(), gameId + extension)),
     ...COVER_IMAGE_EXTENSIONS.flatMap((extension) => [
-      resolveDataPath('covers', PC_SYSTEM_ID, gameId + extension),
+      resolveDataPath('cache', 'covers', PC_SYSTEM_ID, gameId + extension),
       resolveDataPath('backgrounds', PC_SYSTEM_ID, gameId + extension),
     ]),
   ];
@@ -241,4 +241,16 @@ export const isPcGameRemoved = (exePath) => {
   const full = isUriTarget(raw) ? raw : resolveConfigPath(raw);
   const id = calculatePcGameId(full);
   return isRemovedGame({ id, filePath: full });
+};
+
+export const deletePcGame = removePcGame;
+
+export const readPcGameInfo = async (exe) => {
+  const raw = String(exe || '').trim();
+  const exePath = isUriTarget(raw) ? raw : resolveConfigPath(raw);
+  return {
+    exe: exePath,
+    suggestedTitle: await suggestPcGameTitle(raw),
+    exists: isUriTarget(raw) || fs.existsSync(exePath),
+  };
 };

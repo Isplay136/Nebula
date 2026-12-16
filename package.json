@@ -1,7 +1,7 @@
 {
   "name": "nebula-station",
   "productName": "Nebula Station",
-  "version": "0.10.7",
+  "version": "0.10.8",
   "description": "Central de jogos para PC com visual de console: detecta jogos instalados e ROMs, com boot animado e navegação por controle/teclado.",
   "type": "module",
   "main": "src/main/index.js",
@@ -44,11 +44,9 @@
       "src/**/*",
       "package.json",
       "!node_modules/7zip-bin/mac/**",
-      "!node_modules/7zip-bin/linux/**",
       "!node_modules/7zip-bin/win/arm64/**",
       "!node_modules/7zip-bin/win/ia32/**",
       "!node_modules/node-hid/prebuilds/HID-darwin*/**",
-      "!node_modules/node-hid/prebuilds/HID*-linux*/**",
       "!node_modules/node-hid/src/**",
       "!node_modules/node-hid/hidapi/**"
     ],

@@ -15,6 +15,7 @@ const SCAN_INTERVAL_MS = 60_000;
 
 const AUXILIARY_PATTERN = /^(unins\d*|uninstall|setup|install|update|updater|patch|patcher|crashpad|crash|redist|vcredist|dxsetup|directx|bootstrapper|launcher|helper|service|report|readme|license|debug|tools?)/i;
 const AUXILIARY_SEGMENTS = ['crashpad','redist','__installer','installer','installers','redistributable','vcredist','directx','tools','support','easyanticheat','battleye'];
+const SUPPORTED_EXECUTABLE_EXTENSIONS = new Set(['.exe', '.bat', '.cmd', '.com', '.msi', '.lnk', '.url']);
 
 const toWindowsPath = (filePath) => filePath.replace(/\//g, '\\');
 const quotePowerShellLiteral = (value) => `'${String(value).replace(/'/g, "''")}'`;
@@ -182,15 +183,17 @@ export const createShortcutScanner = ({ createPcGame: createPcGameArg, readFileI
       if (IS_WINDOWS) {
         for (const dir of resolveShortcutDirs()) {
           for (const shortcutPath of collectShortcutFiles(dir)) {
-            const resolved = await resolveShortcutTarget(shortcutPath);
+            const resolved = await readShortcutTarget(shortcutPath);
             if (!resolved) continue;
-            const ext = path.extname(String(resolved)).toLowerCase();
-            if (ext && !SUPPORTED_EXECUTABLE_EXTENSIONS.has(ext)) continue;
+            if (!isUriTarget(resolved)) {
+              const ext = path.extname(String(resolved)).toLowerCase();
+              if (ext && !SUPPORTED_EXECUTABLE_EXTENSIONS.has(ext)) continue;
+            }
             if (isAuxiliaryExe(resolved)) continue;
-            const key = resolved.toLowerCase();
+            const key = String(resolved).toLowerCase();
             if (existing.has(key)) continue;
             const desktopName = await readDesktopName(shortcutPath);
-            const title = desktopName || path.basename(shortcutPath, path.extname(shortcutPath)).replace(/\.lnk$/i, '');
+            const title = desktopName || path.basename(shortcutPath, path.extname(shortcutPath)).replace(/\.lnk$/i, '').replace(/\.url$/i, '');
             const result = await createPcGameFn(resolved, title, readFileIcon);
             if (result?.ok) { existing.add(key); changed = true; }
           }
@@ -198,15 +201,15 @@ export const createShortcutScanner = ({ createPcGame: createPcGameArg, readFileI
       } else {
         for (const dir of resolveShortcutDirs()) {
           for (const shortcutPath of collectShortcutFiles(dir)) {
-            const parsed = parseDesktopFile(shortcutPath);
-            const target = typeof parsed === 'string' ? parsed : parsed?.target;
-            const iconPath = typeof parsed === 'object' ? (parsed?.icon || '') : '';
+            let parsed = null;
+            try { parsed = parseDesktopFile(fs.readFileSync(shortcutPath, 'utf8')); } catch { parsed = null; }
+            const target = parsed?.exec || '';
+            const iconPath = parsed?.icon || '';
             if (!target || isAuxiliaryExe(target)) continue;
             if (!isUriTarget(target) && !fs.existsSync(target)) continue;
             const key = String(target).toLowerCase();
             if (existing.has(key)) continue;
-            const desktopName = await readDesktopName(shortcutPath);
-            const title = desktopName || path.basename(shortcutPath, path.extname(shortcutPath));
+            const title = parsed?.name || path.basename(shortcutPath, path.extname(shortcutPath));
             const result = await createPcGameFn(target, title, readFileIcon, undefined, { iconPath, source: 'linux-desktop' });
             if (result?.ok) { existing.add(key); changed = true; }
           }

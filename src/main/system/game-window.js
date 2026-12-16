@@ -85,17 +85,10 @@ const bindWindowFunctions = () => {
     getWindowLong: user32.func('__stdcall', 'GetWindowLongPtrW', 'intptr_t', [HWND, 'int']),
     setWindowLong: user32.func('__stdcall', 'SetWindowLongPtrW', 'intptr_t', [HWND, 'int', 'intptr_t']),
     switchToThisWindow: user32.func('__stdcall', 'SwitchToThisWindow', 'void', [HWND, 'bool']),
+    findWindow: user32.func('__stdcall', 'FindWindowA', HWND, ['string', 'string']),
+    getWindowText: user32.func('__stdcall', 'GetWindowTextW', 'int', [HWND, 'void *', 'int']),
   };
   return windowFunctions;
-};
-
-const forEachWindow = (callback) => {
-  const functions = bindWindowFunctions();
-  if (!functions) return;
-  const enumCallback = functions.koffi?.register
-    ? null
-    : null;
-  // We need koffi instance for register; store it
 };
 
 const withKoffi = () => {
@@ -461,4 +454,128 @@ export const requestGameWindowFullscreen = (hwnd) => {
   } catch {
     return false;
   }
+};
+
+/*
+ * API usada pelo index.js e pelo auth-window.js.
+ * No Linux, esconder janelas / mandar para trás / barra de tarefas não fazem nada:
+ * não há equivalente confiável em todos os compositores.
+ */
+const toIdList = (processIds) =>
+  [...(processIds || [])].filter((pid) => Number.isInteger(pid) && pid > 0);
+
+const windowArea = (f, hwnd) => {
+  const rect = {};
+  if (!f.getWindowRect(hwnd, rect)) return 0;
+  return Math.max(0, rect.right - rect.left) * Math.max(0, rect.bottom - rect.top);
+};
+
+const windowProcessId = (f, hwnd) => {
+  const processId = [0];
+  f.getWindowThreadProcessId(hwnd, processId);
+  return processId[0];
+};
+
+/* Maior janela pertencente ao jogo. */
+export const findGameWindow = (processIds, { includeHidden = false } = {}) => {
+  const ids = toIdList(processIds);
+  if (!ids.length) return null;
+  if (!IS_WINDOWS) return findLinuxWindowByPid(ids);
+  const { f } = withKoffi();
+  const wanted = new Set(ids);
+  let best = null;
+  let bestArea = 0;
+  forEachWindowSafe((hwnd) => {
+    if (!includeHidden && !f.isWindowVisible(hwnd)) return;
+    if (!wanted.has(windowProcessId(f, hwnd))) return;
+    const area = windowArea(f, hwnd);
+    if (area > bestArea) {
+      best = hwnd;
+      bestArea = area;
+    }
+  });
+  return best;
+};
+
+export const listVisibleWindows = () => {
+  if (!IS_WINDOWS) return [];
+  const { f } = withKoffi();
+  const windows = [];
+  forEachWindowSafe((hwnd) => {
+    if (!f.isWindowVisible(hwnd) && !f.isIconic(hwnd)) return;
+    const buffer = Buffer.alloc(1024);
+    const length = f.getWindowText(hwnd, buffer, 512);
+    const title = buffer.subarray(0, length * 2).toString('utf16le');
+    windows.push({ hwnd, title, processId: windowProcessId(f, hwnd) });
+  });
+  return windows;
+};
+
+export const hideGameWindow = (hwnd) => IS_WINDOWS && hideWindowByHandle(hwnd);
+
+export const showGameWindow = (hwnd) => restoreWindowByHandle(hwnd);
+
+export const focusGameWindow = (hwnd) => {
+  if (!hwnd) return false;
+  if (IS_WINDOWS) {
+    const { f } = withKoffi();
+    if (f.isIconic(hwnd)) f.showWindow(hwnd, f.SW_RESTORE);
+    f.showWindow(hwnd, f.SW_SHOW);
+    const screenArea = f.getSystemMetrics(f.SM_CXSCREEN) * f.getSystemMetrics(f.SM_CYSCREEN);
+    if (windowArea(f, hwnd) < screenArea * 0.95) f.showWindow(hwnd, f.SW_MAXIMIZE);
+  }
+  return focusWindowByHandle(hwnd);
+};
+
+const setTaskbar = (command) => {
+  if (!IS_WINDOWS) return false;
+  const { f } = withKoffi();
+  const taskbar = f.findWindow('Shell_TrayWnd', null);
+  return taskbar ? f.showWindow(taskbar, f[command]) : false;
+};
+
+export const hideWindowsTaskbar = () => setTaskbar('SW_HIDE');
+
+export const showWindowsTaskbar = () => setTaskbar('SW_SHOW');
+
+/* No Hyprland o dispatch "fullscreen" alterna: só envia se ainda não estiver em tela cheia. */
+const isHyprlandFullscreen = (pid) => {
+  try {
+    const active = JSON.parse(runCmd('hyprctl', ['activewindow', '-j']));
+    return active.pid === pid && Boolean(active.fullscreen);
+  } catch {
+    return false;
+  }
+};
+
+export const forceGameFullscreen = (hwnd) => {
+  if (!hwnd) return false;
+  if (IS_WINDOWS) return forceBorderlessFullscreen(hwnd);
+  const id = String(hwnd);
+  if (id.startsWith('pid:') && linuxHasHyprctl && isHyprlandFullscreen(Number(id.slice(4)))) {
+    return true;
+  }
+  return linuxFullscreenWindow(id, true);
+};
+
+/* Alternativa por F11, apenas no Windows. */
+export const makeGameFullscreen = (hwnd) => IS_WINDOWS && requestGameWindowFullscreen(hwnd);
+
+export const hideOtherGameWindows = (processIds, keepHwnd) => {
+  if (!IS_WINDOWS) return;
+  const { f } = withKoffi();
+  const wanted = new Set(toIdList(processIds));
+  forEachWindowSafe((hwnd) => {
+    if (!f.isWindowVisible(hwnd) || String(hwnd) === String(keepHwnd)) return;
+    if (wanted.has(windowProcessId(f, hwnd))) f.showWindow(hwnd, f.SW_HIDE);
+  });
+};
+
+export const sendGameWindowToBack = (hwnd) => setWindowBottomByHandle(hwnd);
+
+export const setWindowTopmost = (hwnd, topmost) => {
+  if (!hwnd || !IS_WINDOWS) return false;
+  const { f } = withKoffi();
+  const flags = f.SWP_NOMOVE | f.SWP_NOSIZE | f.SWP_SHOWWINDOW;
+  return f.setWindowPos(hwnd, topmost ? f.HWND_TOPMOST : f.HWND_NOTOPMOST, 0, 0, 0, 0, flags);
 };
