@@ -9,7 +9,9 @@ import { getBaseDir, getConfig, resolveConfigPath, toPortablePath } from '../cor
 import { buildEmulatorArguments } from '../emulators/command-line.js';
 import { detectFolderSystems, listFilePlaces, listFolderEntries } from '../files/browse.js';
 
-const EXECUTABLE_EXTENSIONS = ['exe', 'bat', 'cmd'];
+const EXECUTABLE_EXTENSIONS = process.platform === 'win32'
+  ? ['exe', 'bat', 'cmd']
+  : ['AppImage', 'appimage', 'sh', 'run', 'bin', 'x86_64', 'x86', 'desktop', 'exe'];
 
 const resolvePickerDefaultPath = ({ defaultPath, isRelativeToRoot }) => {
   if (!defaultPath) return getBaseDir();
@@ -37,6 +39,7 @@ export const registerFileIpc = (context) => {
           ? undefined
           : filters || [
               { name: MESSAGES.executablesFilterName, extensions: EXECUTABLE_EXTENSIONS },
+              { name: 'Todos os arquivos', extensions: ['*'] },
             ],
       });
       if (result.canceled || !result.filePaths[0]) return null;
