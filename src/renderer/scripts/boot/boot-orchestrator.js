@@ -284,9 +284,9 @@ export const createBootOrchestrator = ({
         if (progress < 1 && total > 0) requestAnimationFrame(step);
         else finish();
       };
-      /* rAF pauses in a hidden window; never leave boot stalled there. */
+      /* rAF can stall (hidden window, compositor/GPU issues on Linux); never hang boot. */
       const watchdog = setTimeout(() => {
-        if (token !== bootToken || !document.hidden) return;
+        if (token !== bootToken) return;
         onFrame?.(1, 1, 1);
         finish();
       }, total + 400);
