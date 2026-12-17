@@ -57,15 +57,50 @@ export const migrateConfig = ({
   const mergedConfig = mergeWithDefaults(savedConfig, defaultConfig);
   const catalogResult = withMissingCatalogEmulators(mergedConfig.systems, catalogSystems);
   const hasStaleAvatar = isMissingBundledAvatar(mergedConfig.avatar, avatarFileNames);
+  const isPcLike = (system) =>
+    system?.id === pcSystem.id ||
+    system?.id === 'windows' ||
+    system?.native === true ||
+    (typeof system?.name === 'string' && /PC\s*\(Windows\)/i.test(system.name));
   const hasPcSystem = catalogResult.systems.some((system) => system.id === pcSystem.id);
+
+  let pcSystemNormalized = false;
+  const baseSystems = hasPcSystem ? catalogResult.systems : [...catalogResult.systems, pcSystem];
+  const normalizedSystems = [];
+  let seenPc = false;
+  for (const system of baseSystems) {
+    if (!isPcLike(system)) {
+      normalizedSystems.push(system);
+      continue;
+    }
+    // merge any legacy "windows"/PC entry into the single canonical PC system
+    if (seenPc) { pcSystemNormalized = true; continue; }
+    seenPc = true;
+    const next = {
+      ...system,
+      id: pcSystem.id,
+      native: true,
+      bios: false,
+      name: pcSystem.name,
+      shortName: pcSystem.shortName,
+      color: pcSystem.color,
+      extensions: Array.isArray(system.extensions) ? system.extensions : pcSystem.extensions,
+    };
+    if (JSON.stringify(next) !== JSON.stringify(system)) pcSystemNormalized = true;
+    normalizedSystems.push(next);
+  }
+  if (!seenPc) {
+    normalizedSystems.push(pcSystem);
+    pcSystemNormalized = true;
+  }
 
   const config = {
     ...mergedConfig,
     avatar: hasStaleAvatar
       ? pickFallbackAvatar(defaultConfig.avatar, avatarFileNames)
       : mergedConfig.avatar,
-    systems: hasPcSystem ? catalogResult.systems : [...catalogResult.systems, pcSystem],
+    systems: normalizedSystems,
   };
 
-  return { config, hasChanged: catalogResult.hasChanged || hasStaleAvatar || !hasPcSystem };
+  return { config, hasChanged: catalogResult.hasChanged || hasStaleAvatar || !hasPcSystem || pcSystemNormalized };
 };
