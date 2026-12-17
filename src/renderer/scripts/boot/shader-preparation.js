@@ -117,6 +117,16 @@ export const createShaderPreparation = ({
       .map((task, index) => ({ task, index }))
       .sort((a, b) => (b.task.priority ?? 0) - (a.task.priority ?? 0) || a.index - b.index);
 
+    const runWithTimeout = (promise, ms) => {
+      let timer = null;
+      const timeout = new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`timeout ${ms}ms`)), ms);
+      });
+      return Promise.race([Promise.resolve(promise), timeout]).finally(() => {
+        if (timer) clearTimeout(timer);
+      });
+    };
+
     for (const { task } of ordered) {
       if (cancelled) break;
       currentLabel = task.label || task.id;
@@ -127,14 +137,14 @@ export const createShaderPreparation = ({
         continue;
       }
       try {
-        await task.run(context, { isCancelled: () => cancelled, delay });
+        await runWithTimeout(task.run(context, { isCancelled: () => cancelled, delay }), 2500);
         if (cancelled) break;
         completed += 1;
       } catch (error) {
         errors.push({ id: task.id, label: task.label || task.id, message: String(error?.message ?? error) });
         if (task.fallback) {
           try {
-            await task.fallback(context);
+            await runWithTimeout(task.fallback(context), 1000);
           } catch (fallbackError) {
             errors.push({
               id: `${task.id}:fallback`,

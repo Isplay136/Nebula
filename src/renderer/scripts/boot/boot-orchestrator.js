@@ -359,11 +359,11 @@ export const createBootOrchestrator = ({
   const waitForPreparation = async () => {
     /* Never let a stuck task hold the console forever, but respect the full
        preparation window (including the shader settling time) when it is healthy. */
-    const deadline = monotonic() + 12000;
+    const deadline = monotonic() + 4000;
     while (preparation.progress().state === PREP_STATE.RUNNING) {
       setProgressPanel();
       if (monotonic() >= deadline) {
-        preparation.cancel?.();
+        try { preparation.cancel?.(); } catch {}
         break;
       }
       await wait(reducedMotion() ? 20 : 50);
