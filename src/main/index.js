@@ -24,6 +24,7 @@ import {
 import {
   configureAppPaths,
   ensureDirectory,
+  findPortableRootDir,
   resolveDataPath,
   resolveRootDir,
 } from './core/app-paths.js';
@@ -91,12 +92,15 @@ let isConsoleMode =
   process.argv.includes('--console-mode') || process.env.EMU_CONSOLE_MODE === '1';
 
 const rootDir = resolveRootDir({ isPackaged: app.isPackaged, execPath: process.execPath });
-configureAppPaths({
-  rootDir,
-  dataDir: process.env.EMU_DATA
-    ? path.resolve(process.env.EMU_DATA)
-    : path.join(rootDir, DATA_DIR_NAME),
-});
+const portableRoot = app.isPackaged ? findPortableRootDir(path.dirname(process.execPath)) : null;
+const defaultDataDir = process.env.EMU_DATA
+  ? path.resolve(process.env.EMU_DATA)
+  : portableRoot
+    ? path.join(rootDir, DATA_DIR_NAME)
+    : app.isPackaged
+      ? path.join(app.getPath('appData'), 'nebula-station')
+      : path.join(rootDir, DATA_DIR_NAME);
+configureAppPaths({ rootDir, dataDir: defaultDataDir });
 app.setPath('userData', ensureDirectory(resolveDataPath(ELECTRON_DATA_DIR)));
 
 const hasInstanceLock = app.requestSingleInstanceLock();
