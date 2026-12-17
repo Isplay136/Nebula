@@ -24,6 +24,8 @@ const mergeWithDefaults = (savedConfig, defaultConfig) => {
   };
 };
 
+const isWindowsExePath = (value = '') => /\.exe$/i.test(String(value)) || String(value).includes('\\');
+
 const withMissingCatalogEmulators = (systems, catalogSystems) => {
   let hasChanged = false;
   const nextSystems = systems.map((system) => {
@@ -32,9 +34,42 @@ const withMissingCatalogEmulators = (systems, catalogSystems) => {
     const missingEmulators = catalogSystem.emulators.filter(
       (emulator) => !system.emulators.some((existing) => existing.id === emulator.id),
     );
-    if (!missingEmulators.length) return system;
-    hasChanged = true;
-    return { ...system, emulators: [...system.emulators, ...missingEmulators] };
+    let emulators = missingEmulators.length ? [...system.emulators, ...missingEmulators] : system.emulators;
+    if (missingEmulators.length) hasChanged = true;
+
+    // On Linux, heal legacy Windows-only emulator paths and drop obsolete Windows-only entries.
+    if (process.platform !== 'win32') {
+      const beforeLen = emulators.length;
+      emulators = emulators.filter((emulator) => {
+        const inCatalog = catalogSystem.emulators.some((candidate) => candidate.id === emulator.id);
+        // Keep catalog emulators and any custom non-Windows emulator the user may have added.
+        return inCatalog || !isWindowsExePath(emulator.exe);
+      });
+      if (emulators.length !== beforeLen) hasChanged = true;
+
+      emulators = emulators.map((emulator) => {
+        const catalogEmu = catalogSystem.emulators.find((candidate) => candidate.id === emulator.id);
+        if (!catalogEmu) return emulator;
+        if (!isWindowsExePath(emulator.exe) && emulator.exe === catalogEmu.exe) return emulator;
+        // Sync catalog emulator to Linux-safe default path/args.
+        if (isWindowsExePath(emulator.exe) || (catalogEmu && emulator.exe !== catalogEmu.exe && isWindowsExePath(catalogEmu.exe) === false && isWindowsExePath(emulator.exe))) {
+          hasChanged = true;
+          return { ...emulator, name: catalogEmu.name, exe: catalogEmu.exe, args: emulator.args && !emulator.args.includes('\\') ? emulator.args : catalogEmu.args };
+        }
+        return emulator;
+      });
+      // Ensure defaultEmulator points to an existing emulator.
+      if (emulators.length && !emulators.some((e) => e.id === system.defaultEmulator)) {
+        hasChanged = true;
+        const nextDefault = catalogSystem.defaultEmulator && emulators.some((e) => e.id === catalogSystem.defaultEmulator)
+          ? catalogSystem.defaultEmulator
+          : emulators[0].id;
+        return { ...system, emulators, defaultEmulator: nextDefault };
+      }
+    }
+
+    if (!hasChanged && emulators === system.emulators) return system;
+    return { ...system, emulators };
   });
   return { systems: nextSystems, hasChanged };
 };

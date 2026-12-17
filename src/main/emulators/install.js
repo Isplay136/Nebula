@@ -51,6 +51,14 @@ const runExtractor = (cmd, args) =>
 
 const extractArchive = async (archive, targetDir) => {
   const ext = path.extname(String(archive || '')).toLowerCase();
+  // Single-file Linux binaries/AppImages: place directly in target dir
+  if (process.platform !== 'win32' && ['.appimage', ''].includes(ext)) {
+    const name = path.basename(archive);
+    const out = path.join(targetDir, name);
+    await fsPromises.copyFile(archive, out);
+    try { await fsPromises.chmod(out, 0o755); } catch {}
+    return;
+  }
   const candidates = [];
   const bundled7z = resolveSevenZipPath();
   if (bundled7z) candidates.push({ cmd: bundled7z, args: ['x', '-y', `-o${targetDir}`, archive] });
@@ -71,17 +79,23 @@ const extractArchive = async (archive, targetDir) => {
       return;
     } catch (error) {
       lastError = error;
-      // try next on missing executable / not executable; also try next on generic failure for fallback
       const msg = String(error?.message || error || '');
       const code = error?.code;
       const recoverable = code === 'ENOENT' || code === 'EACCES' || /ENOENT|EACCES|not found/i.test(msg);
       if (!recoverable && c === candidates[candidates.length - 1]) break;
-      // otherwise continue to next candidate
     }
   }
-  const hint = process.platform !== 'win32'
-    ? ' (instale p7zip/7zip, unzip ou bsdtar)'
-    : '';
+  // Last resort on Linux: if it's an executable-like payload, copy it in
+  if (process.platform !== 'win32') {
+    try {
+      const name = path.basename(archive).replace(/\.(tar\.gz|tar\.xz|tgz|txz)$/i, '') || 'emulator.bin';
+      const out = path.join(targetDir, name);
+      await fsPromises.copyFile(archive, out);
+      try { await fsPromises.chmod(out, 0o755); } catch {}
+      return;
+    } catch {}
+  }
+  const hint = process.platform !== 'win32' ? ' (instale p7zip/7zip, unzip ou bsdtar)' : '';
   throw new Error(MESSAGES.extractFailed((lastError?.message || String(lastError || 'unknown error')) + hint), { cause: lastError });
 };
 
@@ -210,6 +224,10 @@ const runInstall = async ({
     }
     const exeName = path.basename(packagedExe);
     const portableExePath = toPortablePath(path.join(targetDir, exeName));
+    if (process.platform !== 'win32') {
+      const finalExe = path.join(targetDir, exeName);
+      try { fs.chmodSync(finalExe, 0o755); } catch {}
+    }
     if (portableExePath !== emulator.exe)
       saveEmulatorExecutable(systemId, emulatorId, portableExePath);
     writeInstallRecord({ targetDir, download, source, exeName });
