@@ -25,6 +25,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Prepare release payload
+        run: node build/prepare-release.cjs
+
       - name: Build Linux (AppImage + deb)
         run: npx electron-builder --linux AppImage deb --publish never
         env:
