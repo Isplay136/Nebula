@@ -208,34 +208,29 @@ const triggerIntroBurst = () => {
 const GPU_CACHE_KEY = 'ps5es:gpu-context';
 
 const readGraphicsContext = () => {
-  let gpu;
+  /* CRITICAL (Linux/AppImage): never probe WebGL synchronously during boot.
+     canvas.getContext('webgl') can block the renderer main thread on some
+     GPU/driver stacks, freezing the purple #session-intro before the failsafe
+     is even registered. Use cached metadata only; boot must never depend on GPU. */
+  let gpu = 'unknown';
   try {
-    /* Probing WebGL during the intro forces a GPU process round-trip. Cache the
-       answer and release the probe context so later frames stay on the compositor. */
     gpu = localStorage.getItem(GPU_CACHE_KEY) || 'unknown';
-    if (gpu === 'unknown') {
-      const canvas = document.createElement('canvas');
-      const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
-      if (gl) {
-        const info = gl.getExtension('WEBGL_debug_renderer_info');
-        gpu = String(
-          info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER),
-        );
-        gl.getExtension('WEBGL_lose_context')?.loseContext();
-      }
-      if (gpu !== 'unknown') localStorage.setItem(GPU_CACHE_KEY, gpu);
-    }
   } catch {
     gpu = 'unknown';
   }
-  const state = getState();
+  let state = {};
+  try {
+    state = getState() || {};
+  } catch {
+    state = {};
+  }
   return {
     version: state.version || '0',
     backend: 'webgl',
     gpu: String(gpu || 'unknown'),
-    driver: navigator.userAgent || 'unknown',
-    resolution: `${screen.width}x${screen.height}`,
-    resourceHash: `${state.games.length}:${state.config?.avatar || ''}`,
+    driver: (typeof navigator !== 'undefined' && navigator.userAgent) || 'unknown',
+    resolution: (typeof screen !== 'undefined' && `${screen.width}x${screen.height}`) || 'unknown',
+    resourceHash: `${state.games?.length || 0}:${state.config?.avatar || ''}`,
   };
 };
 
