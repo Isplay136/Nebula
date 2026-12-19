@@ -199,34 +199,27 @@ const triggerIntroBurst = () => {
 const GPU_CACHE_KEY = 'ps5es:gpu-context';
 
 const readGraphicsContext = () => {
-  let gpu;
+  /* WebGL probing can block the main thread on some Linux/driver combos (causing
+     a frozen purple screen). Only use the cached value; never probe during boot. */
+  let gpu = 'unknown';
   try {
-    /* Probing WebGL during the intro forces a GPU process round-trip. Cache the
-       answer and release the probe context so later frames stay on the compositor. */
     gpu = localStorage.getItem(GPU_CACHE_KEY) || 'unknown';
-    if (gpu === 'unknown') {
-      const canvas = document.createElement('canvas');
-      const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
-      if (gl) {
-        const info = gl.getExtension('WEBGL_debug_renderer_info');
-        gpu = String(
-          info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER),
-        );
-        gl.getExtension('WEBGL_lose_context')?.loseContext();
-      }
-      if (gpu !== 'unknown') localStorage.setItem(GPU_CACHE_KEY, gpu);
-    }
   } catch {
     gpu = 'unknown';
   }
-  const state = getState();
+  let state = {};
+  try {
+    state = getState() || {};
+  } catch {
+    state = {};
+  }
   return {
     version: state.version || '0',
     backend: 'webgl',
     gpu: String(gpu || 'unknown'),
-    driver: navigator.userAgent || 'unknown',
-    resolution: `${screen.width}x${screen.height}`,
-    resourceHash: `${state.games.length}:${state.config?.avatar || ''}`,
+    driver: typeof navigator !== 'undefined' ? (navigator.userAgent || 'unknown') : 'unknown',
+    resolution: typeof screen !== 'undefined' ? `${screen.width}x${screen.height}` : 'unknown',
+    resourceHash: `${Array.isArray(state.games) ? state.games.length : 0}:${state.config?.avatar || ''}`,
   };
 };
 
@@ -247,7 +240,6 @@ export const createBootOrchestrator = ({
   let bootToken = 0;
   let introPlaying = false;
   let welcomeDismissing = false;
-  let preparationStarted = false;
   let preparationPromise = null;
   let libraryReadyHandler = onLibraryReady;
   let welcomeReadyHandler = onWelcomeReady;
@@ -301,14 +293,14 @@ export const createBootOrchestrator = ({
   };
 
   const startPreparation = () => {
-    if (preparationStarted) return preparationPromise;
-    preparationStarted = true;
-    performance.mark?.('ps5es:graphics-prep-start');
-    /* main.js starts us before the first view; apply the saved timing here too. */
-    const prepConfig = getState().config || {};
-    preparation.setProgressDelay?.(prepConfig.preparationProgressDelayMs ?? 900);
-    preparation.setMinDuration?.(prepConfig.preparationMinMs ?? 1200);
-    preparation.setTasks([
+    if (preparationPromise) return preparationPromise;
+    try {
+      performance.mark?.('ps5es:graphics-prep-start');
+      /* main.js starts us before the first view; apply the saved timing here too. */
+      const prepConfig = getState().config || {};
+      preparation.setProgressDelay?.(prepConfig.preparationProgressDelayMs ?? 900);
+      preparation.setMinDuration?.(prepConfig.preparationMinMs ?? 1200);
+      preparation.setTasks([
       {
         id: 'ui-symbols',
         label: 'Símbolos da interface',
@@ -346,10 +338,20 @@ export const createBootOrchestrator = ({
         fallback: async () => {},
       },
     ]);
-    preparationPromise = preparation.start(readGraphicsContext()).then((result) => {
-      setProgressPanel();
-      return result;
-    });
+      preparationPromise = Promise.resolve(preparation.start(readGraphicsContext()))
+        .then((result) => {
+          setProgressPanel();
+          return result;
+        })
+        .catch((error) => {
+          console.warn('[boot] shader preparation failed:', error);
+          setProgressPanel();
+          return { state: PREP_STATE.FAILED, error };
+        });
+    } catch (error) {
+      console.warn('[boot] shader preparation start failed:', error);
+      preparationPromise = Promise.resolve({ state: PREP_STATE.FAILED, error });
+    }
     return preparationPromise;
   };
 

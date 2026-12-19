@@ -1,129 +1,127 @@
 {
-  "name": "nebula-station",
-  "productName": "Nebula Station",
-  "version": "0.10.19",
-  "description": "Central de jogos para PC com visual de console: detecta jogos instalados e ROMs, com boot animado e navegaÃƒÂ§ÃƒÂ£o por controle/teclado.",
-  "type": "module",
-  "main": "src/main/index.js",
-  "author": "ManjarosV",
-  "license": "MIT",
-  "engines": {
-    "node": ">=20"
-  },
-  "scripts": {
-    "start": "electron .",
-    "build": "node build/prepare-release.cjs && electron-builder --win nsis",
-    "build:win": "node build/prepare-release.cjs && electron-builder --win nsis",
-    "build:linux": "node build/prepare-release.cjs && electron-builder --linux AppImage deb",
-    "build:linux:dir": "electron-builder --linux dir",
-    "build:dir": "electron-builder --win dir",
-    "build:payload": "node build/prepare-release.cjs",
-    "postinstall": "node build/set-admin.cjs",
-    "lint": "eslint .",
-    "lint:fix": "eslint . --fix",
-    "format": "prettier --write .",
-    "format:check": "prettier --check .",
-    "test": "node --test",
-    "release": "node build/prepare-release.cjs && electron-builder --win nsis --publish always",
-    "installer:dev": "npm --prefix installer-tauri run tauri:dev",
-    "installer:build": "npm --prefix installer-tauri run tauri:build",
-    "installer:ui": "npm --prefix installer-tauri run dev",
-    "start:debug": "electron . --remote-debugging-port=9222",
-    "check": "node --check src/main/index.js",
-    "dist:dir": "node build/prepare-release.cjs && electron-builder --linux dir",
-    "shot": "node -e \"console.log(\\\"shot: capture a screenshot of the running app state manually or via CDP tooling\\\")\""
-  },
-  "build": {
-    "appId": "local.nebulastation.launcher",
-    "productName": "Nebula Station",
-    "executableName": "NebulaStation",
-    "directories": {
-      "output": "dist"
-    },
-    "files": [
-      "src/**/*",
-      "package.json",
-      "!node_modules/7zip-bin/mac/**",
-      "!node_modules/7zip-bin/win/arm64/**",
-      "!node_modules/7zip-bin/win/ia32/**",
-      "!node_modules/node-hid/prebuilds/HID-darwin*/**",
-      "!node_modules/node-hid/src/**",
-      "!node_modules/node-hid/hidapi/**"
-    ],
-    "asarUnpack": [
-      "node_modules/koffi/**",
-      "node_modules/7zip-bin/**",
-      "node_modules/node-hid/**"
-    ],
-    "extraFiles": [
-      {
-        "from": "release-payload",
-        "to": "."
-      }
-    ],
-    "npmRebuild": false,
-    "linux": {
-      "target": [
-        "AppImage",
-        "pacman"
-      ],
-      "category": "Game",
-      "icon": "build/icons",
-      "maintainer": "ManjarosV",
-      "artifactName": "nebula-station-${version}-${arch}.${ext}"
-    },
-    "afterPack": "build/after-pack.cjs",
-    "publish": [
-      {
-        "provider": "github",
-        "releaseType": "release",
-        "owner": "Isplay136",
-        "repo": "Nebula"
-      }
-    ]
-  },
-  "dependencies": {
-    "7zip-bin": "^5.2.0",
-    "electron-updater": "^6.8.11",
-    "node-hid": "^3.4.0"
-  },
-  "devDependencies": {
-    "@eslint/js": "^10.0.1",
-    "electron": "^45.0.0",
-    "electron-builder": "^26.15.3",
-    "eslint": "^10.13.0",
-    "globals": "^17.13.0",
-    "prettier": "^3.9.10",
-    "rcedit": "^5.0.2"
-  },
-  "allowScripts": {
-    "koffi@3.3.3": true,
-    "electron-winstaller@5.4.0": true,
-    "electron@45.0.0": true
-  },
-  "homepage": "https://github.com/ManjarosV/nebula-station",
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/ManjarosV/nebula-station.git"
-  },
-  "bugs": {
-    "url": "https://github.com/ManjarosV/nebula-station/issues"
-  },
-  "keywords": [
-    "game-launcher",
-    "electron",
-    "windows",
-    "linux",
-    "ps5-ui",
-    "roms",
-    "emulation",
-    "steam",
-    "retro",
-    "launcher"
-  ],
-  "optionalDependencies": {
-    "koffi": "^3.3.3"
-  }
+    "name":  "nebula-station",
+    "productName":  "Nebula Station",
+    "version":  "0.10.20",
+    "description":  "Central de jogos para PC com visual de console: detecta jogos instalados e ROMs, com boot animado e navegaÃƒÆ’Ã‚Â§ÃƒÆ’Ã‚Â£o por controle/teclado.",
+    "type":  "module",
+    "main":  "src/main/index.js",
+    "author":  "ManjarosV",
+    "license":  "MIT",
+    "engines":  {
+                    "node":  "\u003e=20"
+                },
+    "scripts":  {
+                    "start":  "electron .",
+                    "build":  "node build/prepare-release.cjs \u0026\u0026 electron-builder --win nsis",
+                    "build:win":  "node build/prepare-release.cjs \u0026\u0026 electron-builder --win nsis",
+                    "build:linux":  "node build/prepare-release.cjs \u0026\u0026 electron-builder --linux AppImage deb",
+                    "build:linux:dir":  "electron-builder --linux dir",
+                    "build:dir":  "electron-builder --win dir",
+                    "build:payload":  "node build/prepare-release.cjs",
+                    "postinstall":  "node build/set-admin.cjs",
+                    "lint":  "eslint .",
+                    "lint:fix":  "eslint . --fix",
+                    "format":  "prettier --write .",
+                    "format:check":  "prettier --check .",
+                    "test":  "node --test",
+                    "release":  "node build/prepare-release.cjs \u0026\u0026 electron-builder --win nsis --publish always",
+                    "installer:dev":  "npm --prefix installer-tauri run tauri:dev",
+                    "installer:build":  "npm --prefix installer-tauri run tauri:build",
+                    "installer:ui":  "npm --prefix installer-tauri run dev",
+                    "start:debug":  "electron . --remote-debugging-port=9222",
+                    "check":  "node --check src/main/index.js",
+                    "dist:dir":  "node build/prepare-release.cjs \u0026\u0026 electron-builder --linux dir",
+                    "shot":  "node -e \"console.log(\\\"shot: capture a screenshot of the running app state manually or via CDP tooling\\\")\""
+                },
+    "build":  {
+                  "appId":  "local.nebulastation.launcher",
+                  "productName":  "Nebula Station",
+                  "executableName":  "NebulaStation",
+                  "directories":  {
+                                      "output":  "dist"
+                                  },
+                  "files":  [
+                                "src/**/*",
+                                "package.json",
+                                "!node_modules/7zip-bin/mac/**",
+                                "!node_modules/7zip-bin/win/arm64/**",
+                                "!node_modules/7zip-bin/win/ia32/**",
+                                "!node_modules/node-hid/prebuilds/HID-darwin*/**",
+                                "!node_modules/node-hid/src/**",
+                                "!node_modules/node-hid/hidapi/**"
+                            ],
+                  "asarUnpack":  [
+                                     "node_modules/koffi/**",
+                                     "node_modules/7zip-bin/**",
+                                     "node_modules/node-hid/**"
+                                 ],
+                  "extraFiles":  [
+                                     {
+                                         "from":  "release-payload",
+                                         "to":  "."
+                                     }
+                                 ],
+                  "npmRebuild":  false,
+                  "linux":  {
+                                "target":  [
+                                               "AppImage",
+                                               "pacman"
+                                           ],
+                                "category":  "Game",
+                                "icon":  "build/icons",
+                                "maintainer":  "ManjarosV",
+                                "artifactName":  "nebula-station-${version}-${arch}.${ext}"
+                            },
+                  "afterPack":  "build/after-pack.cjs",
+                  "publish":  [
+                                  {
+                                      "provider":  "github",
+                                      "releaseType":  "release",
+                                      "owner":  "Isplay136",
+                                      "repo":  "Nebula"
+                                  }
+                              ]
+              },
+    "dependencies":  {
+                         "7zip-bin":  "^5.2.0",
+                         "electron-updater":  "^6.8.11",
+                         "node-hid":  "^3.4.0"
+                     },
+    "devDependencies":  {
+                            "@eslint/js":  "^10.0.1",
+                            "electron":  "^45.0.0",
+                            "electron-builder":  "^26.15.3",
+                            "eslint":  "^10.13.0",
+                            "globals":  "^17.13.0",
+                            "prettier":  "^3.9.10",
+                            "rcedit":  "^5.0.2"
+                        },
+    "allowScripts":  {
+                         "koffi@3.3.3":  true,
+                         "electron-winstaller@5.4.0":  true,
+                         "electron@45.0.0":  true
+                     },
+    "homepage":  "https://github.com/ManjarosV/nebula-station",
+    "repository":  {
+                       "type":  "git",
+                       "url":  "https://github.com/ManjarosV/nebula-station.git"
+                   },
+    "bugs":  {
+                 "url":  "https://github.com/ManjarosV/nebula-station/issues"
+             },
+    "keywords":  [
+                     "game-launcher",
+                     "electron",
+                     "windows",
+                     "linux",
+                     "ps5-ui",
+                     "roms",
+                     "emulation",
+                     "steam",
+                     "retro",
+                     "launcher"
+                 ],
+    "optionalDependencies":  {
+                                 "koffi":  "^3.3.3"
+                             }
 }
-
-
