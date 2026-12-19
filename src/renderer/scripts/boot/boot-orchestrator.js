@@ -18,6 +18,15 @@ const S = BOOT_STATES;
 const monotonic = () =>
   typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const withTimeout = (promise, ms, fallback = undefined) => {
+  let timer = 0;
+  return Promise.race([
+    Promise.resolve(promise).catch(() => fallback),
+    new Promise((resolve) => {
+      timer = setTimeout(() => resolve(fallback), ms);
+    }),
+  ]).finally(() => clearTimeout(timer));
+};
 
 const easeOutCubic = (value) => 1 - Math.pow(1 - value, 3);
 const easeInOutCubic = (value) =>
@@ -270,26 +279,53 @@ export const createBootOrchestrator = ({
     return new Promise((resolve) => {
       const started = monotonic();
       let finished = false;
+      let watchdog = null;
+      let fallback = null;
       const finish = () => {
         if (finished) return;
         finished = true;
-        clearTimeout(watchdog);
+        if (watchdog) clearTimeout(watchdog);
+        if (fallback) clearInterval(fallback);
         resolve();
       };
+      const render = (progress) => {
+        try {
+          onFrame?.(progress, easeOutCubic(progress), easeInOutCubic(progress));
+        } catch (err) {
+          console.warn('[boot] frame onFrame error:', err);
+        }
+      };
       const step = () => {
-        if (token !== bootToken) return finish();
+        if (finished || token !== bootToken) return finish();
         const elapsed = monotonic() - started;
         const progress = Math.min(1, elapsed / total);
-        onFrame?.(progress, easeOutCubic(progress), easeInOutCubic(progress));
-        if (progress < 1 && total > 0) requestAnimationFrame(step);
-        else finish();
+        render(progress);
+        if (progress < 1 && total > 0) {
+          if (typeof requestAnimationFrame === 'function') requestAnimationFrame(step);
+          // fallback interval will complete if rAF never fires
+        } else {
+          finish();
+        }
       };
-      /* rAF pauses in a hidden window; never leave boot stalled there. */
-      const watchdog = setTimeout(() => {
-        if (token !== bootToken || !document.hidden) return;
-        onFrame?.(1, 1, 1);
+      /* Hard fallback: rAF can stall/throttle on Linux (AppImage/compositor/GPU) even when not "hidden".
+         Never allow boot to hang on a purple screen. */
+      watchdog = setTimeout(() => {
+        if (finished || token !== bootToken) return;
+        render(1);
         finish();
-      }, total + 400);
+      }, Math.max(0, total) + 500);
+      /* Secondary fallback for environments where rAF is fully paused. */
+      fallback = setInterval(() => {
+        if (finished || token !== bootToken) {
+          if (fallback) clearInterval(fallback);
+          return;
+        }
+        const progress = Math.min(1, total > 0 ? (monotonic() - started) / total : 1);
+        if (progress >= 1) {
+          render(1);
+          finish();
+        }
+      }, 120);
       step();
     });
   };
@@ -303,54 +339,73 @@ export const createBootOrchestrator = ({
   const startPreparation = () => {
     if (preparationStarted) return preparationPromise;
     preparationStarted = true;
-    performance.mark?.('ps5es:graphics-prep-start');
-    /* main.js starts us before the first view; apply the saved timing here too. */
-    const prepConfig = getState().config || {};
-    preparation.setProgressDelay?.(prepConfig.preparationProgressDelayMs ?? 900);
-    preparation.setMinDuration?.(prepConfig.preparationMinMs ?? 1200);
-    preparation.setTasks([
-      {
-        id: 'ui-symbols',
-        label: 'Símbolos da interface',
-        priority: 3,
-        run: async () => {
-          const svg = el('#shell-mark')?.outerHTML;
-          if (!svg) return;
-          const image = new Image();
-          image.src = `data:image/svg+xml,${encodeURIComponent(svg)}`;
-          if (image.decode) await image.decode();
+    try {
+      performance.mark?.('ps5es:graphics-prep-start');
+      /* main.js starts us before the first view; apply the saved timing here too. */
+      const prepConfig = getState().config || {};
+      preparation.setProgressDelay?.(prepConfig.preparationProgressDelayMs ?? 900);
+      preparation.setMinDuration?.(prepConfig.preparationMinMs ?? 1200);
+      preparation.setTasks([
+        {
+          id: 'ui-symbols',
+          label: 'Símbolos da interface',
+          priority: 3,
+          run: async () => {
+            const svg = el('#shell-mark')?.outerHTML;
+            if (!svg) return;
+            const image = new Image();
+            image.src = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+            if (image.decode) await image.decode();
+          },
+          fallback: async () => {},
         },
-        fallback: async () => {},
-      },
-      {
-        id: 'game-art',
-        label: 'Arte da biblioteca',
-        priority: 2,
-        run: async () => {
-          const game = getState().games.find((item) => item.cover || item.snap);
-          const source = game?.snap || game?.cover;
-          if (!source) return;
-          const image = new Image();
-          image.src = source;
-          if (image.decode) await image.decode();
+        {
+          id: 'game-art',
+          label: 'Arte da biblioteca',
+          priority: 2,
+          run: async () => {
+            const game = getState().games.find((item) => item.cover || item.snap);
+            const source = game?.snap || game?.cover;
+            if (!source) return;
+            const image = new Image();
+            image.src = source;
+            if (image.decode) await image.decode();
+          },
+          fallback: async () => {},
         },
-        fallback: async () => {},
-      },
-      {
-        id: 'fonts',
-        label: 'Tipografia',
-        priority: 1,
-        run: async () => {
-          if (document.fonts?.ready) await document.fonts.ready;
+        {
+          id: 'fonts',
+          label: 'Tipografia',
+          priority: 1,
+          run: async () => {
+            if (document.fonts?.ready) await document.fonts.ready;
+          },
+          fallback: async () => {},
         },
-        fallback: async () => {},
-      },
-    ]);
-    preparationPromise = preparation.start(readGraphicsContext()).then((result) => {
-      setProgressPanel();
-      return result;
-    });
-    return preparationPromise;
+      ]);
+      let context = {};
+      try {
+        context = readGraphicsContext();
+      } catch (err) {
+        console.warn('[boot] graphics context probe failed, continuing', err);
+        context = { backend: 'unknown', gpu: 'unknown', driver: String(navigator.userAgent || 'unknown') };
+      }
+      preparationPromise = Promise.resolve(preparation.start(context))
+        .then((result) => {
+          setProgressPanel();
+          return result;
+        })
+        .catch((err) => {
+          console.warn('[boot] preparation start failed, continuing', err);
+          setProgressPanel();
+          return { state: PREP_STATE.ERROR, error: String(err?.message || err) };
+        });
+      return preparationPromise;
+    } catch (err) {
+      console.warn('[boot] startPreparation failed, continuing without prep', err);
+      preparationPromise = Promise.resolve({ state: PREP_STATE.ERROR, error: String(err?.message || err) });
+      return preparationPromise;
+    }
   };
 
   /* Called by main.js before the first view is constructed. */
@@ -824,11 +879,61 @@ export const createBootOrchestrator = ({
       const config = getState().config || {};
       preparation.setProgressDelay?.(config.preparationProgressDelayMs ?? 900);
       preparation.setMinDuration?.(config.preparationMinMs ?? 1200);
-      if (!config.firstRunIntroSeen) {
-        await runFirstRunIntro();
-        await runNormalBoot();
-      } else {
-        await runNormalBoot();
+
+      /* Absolute last-resort: never leave the user stuck on the purple boot screen. */
+      const hardFailsafe = setTimeout(() => {
+        try {
+          const state = machine.state();
+          if (state !== S.GAME_LIBRARY && state !== S.IN_GAME && state !== S.CONTROL_CENTER_OVERLAY) {
+            console.warn('[boot] hard failsafe: forcing library after timeout, state=', state);
+            try {
+              machine.reset(S.USER_SESSION_READY);
+            } catch {
+              // ignore invalid transition; enterLibrary will still reveal the shell
+            }
+            enterLibrary({ fadeBoot: true });
+          }
+        } catch (err) {
+          console.error('[boot] hard failsafe failed', err);
+          try {
+            document.body.classList.remove('booting');
+            hide('#session-intro');
+            hide('#first-run-intro');
+          } catch {
+            // ignore
+          }
+        }
+      }, 15000);
+
+      try {
+        if (!config.firstRunIntroSeen) {
+          await runFirstRunIntro();
+          await runNormalBoot();
+        } else {
+          await runNormalBoot();
+        }
+      } catch (err) {
+        console.error('[boot] sequence failed, forcing library', err);
+        try {
+          machine.reset(S.USER_SESSION_READY);
+        } catch {
+          // ignore
+        }
+        try {
+          enterLibrary({ fadeBoot: true });
+        } catch (err2) {
+          console.error('[boot] recovery failed', err2);
+          try {
+            updateState({ isBooting: false, isWelcomeVisible: false });
+            hide('#session-intro');
+            hide('#first-run-intro');
+            document.body.classList.remove('booting');
+          } catch {
+            // ignore
+          }
+        }
+      } finally {
+        clearTimeout(hardFailsafe);
       }
     },
     handleButton,
