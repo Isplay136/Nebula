@@ -199,27 +199,34 @@ const triggerIntroBurst = () => {
 const GPU_CACHE_KEY = 'ps5es:gpu-context';
 
 const readGraphicsContext = () => {
-  /* WebGL probing can block the main thread on some Linux/driver combos (causing
-     a frozen purple screen). Only use the cached value; never probe during boot. */
-  let gpu = 'unknown';
+  let gpu;
   try {
+    /* Probing WebGL during the intro forces a GPU process round-trip. Cache the
+       answer and release the probe context so later frames stay on the compositor. */
     gpu = localStorage.getItem(GPU_CACHE_KEY) || 'unknown';
+    if (gpu === 'unknown') {
+      const canvas = document.createElement('canvas');
+      const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+      if (gl) {
+        const info = gl.getExtension('WEBGL_debug_renderer_info');
+        gpu = String(
+          info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER),
+        );
+        gl.getExtension('WEBGL_lose_context')?.loseContext();
+      }
+      if (gpu !== 'unknown') localStorage.setItem(GPU_CACHE_KEY, gpu);
+    }
   } catch {
     gpu = 'unknown';
   }
-  let state = {};
-  try {
-    state = getState() || {};
-  } catch {
-    state = {};
-  }
+  const state = getState();
   return {
     version: state.version || '0',
     backend: 'webgl',
     gpu: String(gpu || 'unknown'),
-    driver: typeof navigator !== 'undefined' ? (navigator.userAgent || 'unknown') : 'unknown',
-    resolution: typeof screen !== 'undefined' ? `${screen.width}x${screen.height}` : 'unknown',
-    resourceHash: `${Array.isArray(state.games) ? state.games.length : 0}:${state.config?.avatar || ''}`,
+    driver: navigator.userAgent || 'unknown',
+    resolution: `${screen.width}x${screen.height}`,
+    resourceHash: `${state.games.length}:${state.config?.avatar || ''}`,
   };
 };
 
@@ -240,6 +247,7 @@ export const createBootOrchestrator = ({
   let bootToken = 0;
   let introPlaying = false;
   let welcomeDismissing = false;
+  let preparationStarted = false;
   let preparationPromise = null;
   let libraryReadyHandler = onLibraryReady;
   let welcomeReadyHandler = onWelcomeReady;
@@ -276,9 +284,9 @@ export const createBootOrchestrator = ({
         if (progress < 1 && total > 0) requestAnimationFrame(step);
         else finish();
       };
-      /* rAF can stall (hidden window, compositor/GPU issues on Linux); never hang boot. */
+      /* rAF pauses in a hidden window; never leave boot stalled there. */
       const watchdog = setTimeout(() => {
-        if (token !== bootToken) return;
+        if (token !== bootToken || !document.hidden) return;
         onFrame?.(1, 1, 1);
         finish();
       }, total + 400);
@@ -293,14 +301,14 @@ export const createBootOrchestrator = ({
   };
 
   const startPreparation = () => {
-    if (preparationPromise) return preparationPromise;
-    try {
-      performance.mark?.('ps5es:graphics-prep-start');
-      /* main.js starts us before the first view; apply the saved timing here too. */
-      const prepConfig = getState().config || {};
-      preparation.setProgressDelay?.(prepConfig.preparationProgressDelayMs ?? 900);
-      preparation.setMinDuration?.(prepConfig.preparationMinMs ?? 1200);
-      preparation.setTasks([
+    if (preparationStarted) return preparationPromise;
+    preparationStarted = true;
+    performance.mark?.('ps5es:graphics-prep-start');
+    /* main.js starts us before the first view; apply the saved timing here too. */
+    const prepConfig = getState().config || {};
+    preparation.setProgressDelay?.(prepConfig.preparationProgressDelayMs ?? 900);
+    preparation.setMinDuration?.(prepConfig.preparationMinMs ?? 1200);
+    preparation.setTasks([
       {
         id: 'ui-symbols',
         label: 'Símbolos da interface',
@@ -338,20 +346,10 @@ export const createBootOrchestrator = ({
         fallback: async () => {},
       },
     ]);
-      preparationPromise = Promise.resolve(preparation.start(readGraphicsContext()))
-        .then((result) => {
-          setProgressPanel();
-          return result;
-        })
-        .catch((error) => {
-          console.warn('[boot] shader preparation failed:', error);
-          setProgressPanel();
-          return { state: PREP_STATE.FAILED, error };
-        });
-    } catch (error) {
-      console.warn('[boot] shader preparation start failed:', error);
-      preparationPromise = Promise.resolve({ state: PREP_STATE.FAILED, error });
-    }
+    preparationPromise = preparation.start(readGraphicsContext()).then((result) => {
+      setProgressPanel();
+      return result;
+    });
     return preparationPromise;
   };
 
@@ -361,11 +359,11 @@ export const createBootOrchestrator = ({
   const waitForPreparation = async () => {
     /* Never let a stuck task hold the console forever, but respect the full
        preparation window (including the shader settling time) when it is healthy. */
-    const deadline = monotonic() + 4000;
+    const deadline = monotonic() + 12000;
     while (preparation.progress().state === PREP_STATE.RUNNING) {
       setProgressPanel();
       if (monotonic() >= deadline) {
-        try { preparation.cancel?.(); } catch {}
+        preparation.cancel?.();
         break;
       }
       await wait(reducedMotion() ? 20 : 50);
